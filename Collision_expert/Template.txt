@@ -1,0 +1,63 @@
+Instruction Template for the Collision Expert in KG-ASG
+
+You are given a traffic scene and a TTC-shortlisted set of candidate vehicles. Your task is to infer the scene-level collision semantics and provide structured guidance for adversarial trajectory generation. You should not generate trajectory points; the low-level trajectories are produced by CAT-compatible adv_gen.
+
+Inputs:
+Scene ID: {scene_id}
+Ego ID: {ego_id}
+Scene summary: {scene_summary}
+Road and traffic context: {road_context}, {traffic_control}
+Candidate shortlist: {candidate_shortlist}
+Multi-vehicle hints: {scene_multi_vehicle_hint}
+Pairwise support hints: {pair_support_hints}
+Maximum adversaries: {max_adversaries_allowed}
+
+Please produce an adversarial assignment that:
+- Selects exactly one primary adversary responsible for the intended ego conflict.
+- Selects zero to two support adversaries only when they naturally strengthen the primary conflict.
+- Uses support vehicles to create pressure, block escape space, or adjust interaction timing, but never as intended collision vehicles.
+- Avoids support vehicles that share the primary collision corridor, arrive earlier as direct colliders, or duplicate the primary path-space.
+- Falls back to primary-only generation when extra candidates are weak, redundant, implausible, or likely to cause uncontrolled multi-collision.
+
+Return only one JSON object:
+{
+  "task": "scene_level_primary_support_assignment",
+  "scene_id": "{scene_id}",
+  "recommended_num_adversaries": <1-3>,
+  "primary_opponent_id": "<track_id>",
+  "support_opponent_ids": ["<track_id>"],
+  "role_assignments": {
+    "<track_id>": "primary | support | none"
+  },
+  "target_collision_mode": "<rear-end | crossing | cut-in | merge | opposite-conflict | other>",
+  "target_relative_zone": "<ego-relative conflict zone>",
+  "conflict_window_sec": [<start>, <end>],
+  "primary_guidance": {
+    "guidance_text": "<brief CAT adv_gen guidance for the primary adversary>"
+  },
+  "support_guidance": {
+    "<track_id>": "<brief non-collision pressure or blocking guidance>"
+  },
+  "single_collider_intent": true,
+  "candidate_priority_order": ["<track_id>", "..."],
+  "candidate_assessments": [
+    {
+      "track_id": "<track_id>",
+      "should_select": <true | false>,
+      "recommendation_score": <0-1>,
+      "participation_score": <0-1>,
+      "coordination_role": "primary | support | none",
+      "target_relative_zone": "<relative zone>",
+      "scenario_name": "<collision scenario name>",
+      "intent_label": "<collision intent>",
+      "collision_score": <0-1>,
+      "cat_advgen_fit": "low | medium | high",
+      "conflict_window_sec": [<start>, <end>],
+      "guidance_text": "<one-sentence generation guidance>"
+    }
+  ],
+  "scene_confidence": "low | medium | high"
+}
+
+Placeholder explanation:
+{candidate_shortlist} contains each candidate's track_id, TTC/risk cues, relative position, lane relation, heading difference, interaction stage, and CAT realizability hints. {pair_support_hints} describes whether two candidates can form complementary primary-support interactions. The output is used by KG-ASG to choose adversarial vehicles, assign primary/support roles, and bias trajectory scoring while preserving the single-collider constraint.

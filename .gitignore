@@ -1,0 +1,32 @@
+# Runtime outputs
+logs/
+tmp/
+testlogs/
+*.log
+*.jsonl.tmp
+
+# Python/cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Large local assets. Keep the directory placeholders, do not commit weights.
+advgen/pretrained/*.bin
+advgen/pretrained/*.pt
+advgen/pretrained/*.pth
+models/*
+!models/.gitkeep
+!models/README.md
+
+# Large datasets. Keep only the bundled 5-scene sample.
+data/
+raw_scenes_500/
+*.zip
+
+# Training artifacts
+checkpoints/
+runs/
+wandb/
+*.ckpt
+*.safetensors

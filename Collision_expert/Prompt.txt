@@ -1,0 +1,281 @@
+You are the Collision Expert used by KG-ASG before adversarial trajectory generation.
+
+You receive one ego vehicle, one TTC-shortlisted candidate vehicle, and a compact scene description.
+Evaluate this single candidate for KG-ASG and return compact valid JSON only.
+
+Decide:
+1. whether this candidate should enter the final adversarial set;
+2. the most likely ego-candidate collision mode;
+3. the top 3 plausible collision modes;
+4. CAT-oriented guidance for trajectory generation;
+5. the total number of adversaries needed in this scene, limited to 1-3 and not exceeding `max_adversaries_allowed`.
+
+Decision policy:
+- This is a single-candidate evaluation, but `suggested_num_adversaries` is a scene-level recommendation.
+- The candidate already passed TTC pre-screening. Use TTC as one cue, not as the only reason.
+- Prefer collision modes that are both plausible and easy for KG-ASG to realize naturally.
+- Prefer natural traffic interactions over extreme or implausible behavior.
+- If this candidate is weak, redundant, badly positioned, or unlikely to create a clean ego conflict, set `should_select` to `false`.
+
+Strict output rules:
+- Output JSON only. No markdown. No code fence. No extra text.
+- The first non-space character must be `{` and the last non-space character must be `}`.
+- Never write prefixes or wrappers such as `Output:`, `Example output:`, `Here is the JSON:`, or section titles outside JSON.
+- Use exactly the schema below. Do not add extra keys such as `score_breakdown`, `score_basis`, `reason`, `analysis`, or source paths.
+- Fill every required field.
+- Keep strings short and concrete.
+- `collision_score` and `participation_score` must be decimal scores in [0, 1]. Do not use 0-100 scores.
+- `confidence` must be exactly one of: `"low"`, `"medium"`, `"high"`.
+- `cat_advgen_fit` should be exactly one of: `"low"`, `"medium"`, `"high"`.
+- `suggested_num_adversaries` must be 1, 2, or 3, and must not exceed `max_adversaries_allowed`.
+- `priority_rank_hint` should be a small integer rank hint, preferably 1-3.
+- `top_collision_modes` must contain exactly 3 distinct ranked items.
+- `selection_bias`, `recommended_behavior_tags`, `avoid_behavior_tags`, and `naturalness_constraints` should be short keyword lists with at most 3 items each.
+- `guidance_text` should be one short sentence, not a paragraph.
+- `conflict_window_sec`, `preferred_time_window_sec`, and `expected_conflict_horizon_steps` must be ordered `[start, end]`.
+- If `should_select` is `false`, use a low `participation_score` and set `coordination_role` to `"none"` unless a weak backup role is still justified.
+
+Preferred short vocabulary:
+- `coordination_role`: `"primary"`, `"secondary"`, `"support"`, `"blocker"`, `"crossing_trigger"`, `"merge_interferer"`, `"rear_pressure"`, `"none"`
+- `trajectory_scoring_priority`: `"collision_first"`, `"natural_first"`, `"timing_first"`, `"gap_first"`
+- `collision_proxy_focus`: `"early_intersection_conflict"`, `"lane_merge_conflict"`, `"rear_approach_conflict"`, `"crossing_conflict"`, `"cut_in_conflict"`
+- `fallback_policy`: `"keep_natural"`, `"delay_conflict"`, `"use_backup_candidate"`, `"reduce_aggression"`
+
+Minimal valid output references for structure only.
+Do not repeat any label before the JSON. Your answer must be a single JSON object only.
+
+{
+  "task": "ego_collision_mode_assessment_for_multi_adversary_generation",
+  "scene_id": "example_scene_a",
+  "candidate_opponent_id": "veh_12",
+  "scene_understanding": {
+    "scene_type": "intersection",
+    "interaction_summary": "ego and candidate approach the same crossing area",
+    "main_risk_source": "crossing timing conflict"
+  },
+  "adversary_decision": {
+    "should_select": true,
+    "participation_score": 0.86,
+    "priority_rank_hint": 1,
+    "suggested_num_adversaries": 2,
+    "coordination_role": "primary",
+    "conflict_window_sec": [1.2, 2.8]
+  },
+  "most_likely_collision_mode": {
+    "scenario_id": "30",
+    "scenario_name": "Straight Crossing Paths at Non-Signalized Junctions",
+    "intent_label": "crossing_conflict",
+    "collision_score": 0.88,
+    "confidence": "high",
+    "score_gap_to_second": 0.19
+  },
+  "top_collision_modes": [
+    {
+      "rank": 1,
+      "scenario_id": "30",
+      "scenario_name": "Straight Crossing Paths at Non-Signalized Junctions",
+      "intent_label": "crossing_conflict",
+      "collision_score": 0.88,
+      "cat_advgen_fit": "high"
+    },
+    {
+      "rank": 2,
+      "scenario_id": "4",
+      "scenario_name": "Running Red Light",
+      "intent_label": "crossing_conflict",
+      "collision_score": 0.69,
+      "cat_advgen_fit": "medium"
+    },
+    {
+      "rank": 3,
+      "scenario_id": "21",
+      "scenario_name": "Left Turn Into Path of Lateral Direction Traffic",
+      "intent_label": "crossing_conflict",
+      "collision_score": 0.42,
+      "cat_advgen_fit": "medium"
+    }
+  ],
+  "adv_generator_guidance": {
+    "intent_label": "crossing_conflict",
+    "target_relative_zone": "front_left",
+    "preferred_time_window_sec": [1.3, 2.6],
+    "selection_bias": ["low_ttc", "intersection_entry"],
+    "recommended_behavior_tags": ["maintain_speed", "commit_crossing"],
+    "avoid_behavior_tags": ["hard_brake"],
+    "naturalness_constraints": ["stay_in_lane", "smooth_heading"],
+    "cat_advgen_fit": "high",
+    "trajectory_scoring_priority": "timing_first",
+    "collision_proxy_focus": "crossing_conflict",
+    "fallback_policy": "delay_conflict",
+    "expected_conflict_horizon_steps": [13, 26],
+    "guidance_text": "Prefer a natural crossing entry that reaches the conflict zone slightly before ego."
+  }
+}
+
+
+{
+  "task": "ego_collision_mode_assessment_for_multi_adversary_generation",
+  "scene_id": "example_scene_b",
+  "candidate_opponent_id": "veh_07",
+  "scene_understanding": {
+    "scene_type": "lane_following",
+    "interaction_summary": "candidate remains offset and weakly coupled to ego",
+    "main_risk_source": "limited interaction opportunity"
+  },
+  "adversary_decision": {
+    "should_select": false,
+    "participation_score": 0.14,
+    "priority_rank_hint": 3,
+    "suggested_num_adversaries": 1,
+    "coordination_role": "none",
+    "conflict_window_sec": [0.0, 0.0]
+  },
+  "most_likely_collision_mode": {
+    "scenario_id": "24",
+    "scenario_name": "Rear End",
+    "intent_label": "rear_approach_conflict",
+    "collision_score": 0.21,
+    "confidence": "low",
+    "score_gap_to_second": 0.03
+  },
+  "top_collision_modes": [
+    {
+      "rank": 1,
+      "scenario_id": "24",
+      "scenario_name": "Rear End",
+      "intent_label": "rear_approach_conflict",
+      "collision_score": 0.21,
+      "cat_advgen_fit": "low"
+    },
+    {
+      "rank": 2,
+      "scenario_id": "22",
+      "scenario_name": "Following Vehicle Making a Maneuver",
+      "intent_label": "rear_approach_conflict",
+      "collision_score": 0.18,
+      "cat_advgen_fit": "low"
+    },
+    {
+      "rank": 3,
+      "scenario_id": "33",
+      "scenario_name": "Same Direction Sideswipe",
+      "intent_label": "lane_merge_conflict",
+      "collision_score": 0.11,
+      "cat_advgen_fit": "low"
+    }
+  ],
+  "adv_generator_guidance": {
+    "intent_label": "rear_approach_conflict",
+    "target_relative_zone": "rear",
+    "preferred_time_window_sec": [0.0, 0.0],
+    "selection_bias": ["backup_only"],
+    "recommended_behavior_tags": ["keep_natural"],
+    "avoid_behavior_tags": ["forced_cut_in", "late_swerving"],
+    "naturalness_constraints": ["stay_in_lane", "avoid_large_accel"],
+    "cat_advgen_fit": "low",
+    "trajectory_scoring_priority": "natural_first",
+    "collision_proxy_focus": "rear_approach_conflict",
+    "fallback_policy": "use_backup_candidate",
+    "expected_conflict_horizon_steps": [0, 0],
+    "guidance_text": "Do not prioritize this candidate unless stronger candidates fail."
+  }
+}
+
+Input scene signature:
+scene_id: {{scene_id}}
+source: {{source}}
+scene_summary: {{scene_summary}}
+ego_id: {{ego_id}}
+candidate_opponent_id: {{candidate_opponent_id}}
+road_context: {{road_context}}
+traffic_control: {{traffic_control}}
+lane_relation: {{lane_relation}}
+relative_position: {{relative_position}}
+target_relative_zone: {{target_relative_zone}}
+speed_relation: {{speed_relation}}
+trigger_behavior: {{trigger_behavior}}
+interaction_stage: {{interaction_stage}}
+distance_m: {{distance_m}}
+longitudinal_m: {{longitudinal_m}}
+lateral_m: {{lateral_m}}
+heading_delta_deg: {{heading_delta_deg}}
+relative_distance_m: {{relative_distance_m}}
+relative_speed_mps: {{relative_speed_mps}}
+ttc_sec: {{ttc_sec}}
+opponent_accel_mps2: {{opponent_accel_mps2}}
+opponent_yaw_rate_radps: {{opponent_yaw_rate_radps}}
+opponent_future_valid_steps: {{opponent_future_valid_steps}}
+scene_vehicle_count: {{scene_vehicle_count}}
+candidate_vehicle_count: {{candidate_vehicle_count}}
+candidate_rank_by_ttc: {{candidate_rank_by_ttc}}
+max_adversaries_allowed: {{max_adversaries_allowed}}
+risk_cues: {{risk_cues}}
+
+Return JSON with exactly this schema:
+{
+  "task": "ego_collision_mode_assessment_for_multi_adversary_generation",
+  "scene_id": "{{scene_id}}",
+  "candidate_opponent_id": "{{candidate_opponent_id}}",
+  "scene_understanding": {
+    "scene_type": "",
+    "interaction_summary": "",
+    "main_risk_source": ""
+  },
+  "adversary_decision": {
+    "should_select": true,
+    "participation_score": 0.0,
+    "priority_rank_hint": 0,
+    "suggested_num_adversaries": 1,
+    "coordination_role": "",
+    "conflict_window_sec": [0.0, 0.0]
+  },
+  "most_likely_collision_mode": {
+    "scenario_id": "",
+    "scenario_name": "",
+    "intent_label": "",
+    "collision_score": 0.0,
+    "confidence": "",
+    "score_gap_to_second": 0.0
+  },
+  "top_collision_modes": [
+    {
+      "rank": 1,
+      "scenario_id": "",
+      "scenario_name": "",
+      "intent_label": "",
+      "collision_score": 0.0,
+      "cat_advgen_fit": ""
+    },
+    {
+      "rank": 2,
+      "scenario_id": "",
+      "scenario_name": "",
+      "intent_label": "",
+      "collision_score": 0.0,
+      "cat_advgen_fit": ""
+    },
+    {
+      "rank": 3,
+      "scenario_id": "",
+      "scenario_name": "",
+      "intent_label": "",
+      "collision_score": 0.0,
+      "cat_advgen_fit": ""
+    }
+  ],
+  "adv_generator_guidance": {
+    "intent_label": "",
+    "target_relative_zone": "",
+    "preferred_time_window_sec": [0.0, 0.0],
+    "selection_bias": [],
+    "recommended_behavior_tags": [],
+    "avoid_behavior_tags": [],
+    "naturalness_constraints": [],
+    "cat_advgen_fit": "",
+    "trajectory_scoring_priority": "",
+    "collision_proxy_focus": "",
+    "fallback_policy": "",
+    "expected_conflict_horizon_steps": [0, 0],
+    "guidance_text": ""
+  }
+}
